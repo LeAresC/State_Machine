@@ -22,6 +22,8 @@ Estados: `S0, S5, S10, S15, S20, S25, S30` (saldo em reais).
 | `Maquina_de_estados.vhd` | Máquina de Mealy (registrador de estado + lógica combinacional de próximo estado e saídas) |
 | `Projeto2.vhd` | Top-level: liga a máquina (como `COMPONENT`) aos pinos da placa e decodifica os displays |
 | `pinos_DE0_CV.tcl` | Atribuição de pinos da DE0-CV |
+| `Maquina_de_estados_Moore.vhd` | Mesma máquina convertida para **Moore** (mesma interface da versão Mealy) |
+| `Projeto3_Comparacao.vhd` | Top-level que roda Mealy e Moore lado a lado na placa, com as mesmas entradas |
 
 ## Mapeamento na placa
 
@@ -39,6 +41,32 @@ Estados: `S0, S5, S10, S15, S20, S25, S30` (saldo em reais).
 | `LEDR4` | Troco |
 
 Como as saídas são de Mealy, o refrigerante escolhido aparece no display e no LED **assim que a chave é acionada**, antes do clock. Depois de apertar `KEY0`, a máquina volta a `S0`.
+
+## Versão Moore
+
+Em `Maquina_de_estados_Moore.vhd` a mesma máquina foi convertida para **Moore**: as saídas dependem apenas do estado. Cada evento de saída que na versão Mealy ficava numa transição virou um estado próprio, e a máquina passou de 7 para **16 estados**:
+
+| Estados | Saída |
+|---|---|
+| `S0` … `S30` | Saldo (iguais à versão Mealy) |
+| `S25T`, `S30T` | Moeda recusada → troco (saldo mantido) |
+| `EF`, `EC`, `ES` | Entrega de Fanta / Coca-Cola / Sprite (vindo de S25) |
+| `EFT`, `ECT`, `EST` | Entrega + troco (vindo de S30) |
+| `DEV` | Devolução total |
+
+Os estados de evento duram um ciclo: no clock seguinte, entregas e `DEV` se comportam como `S0`, e `S25T`/`S30T` como `S25`/`S30`. Consequência: a saída da Moore é a saída da Mealy **atrasada um clock**, mas não depende das entradas entre bordas (sem glitches vindos das chaves). Isso foi verificado em simulação no GHDL com 200 mil ciclos de entradas aleatórias.
+
+### Comparação na placa (`Projeto3_Comparacao.vhd`)
+
+As duas máquinas recebem as mesmas chaves e o mesmo clock (`KEY0`):
+
+| Placa | Mealy | Moore |
+|---|---|---|
+| LEDs (Fanta, Coca, Sprite, Devolução, Troco) | `LEDR0`–`LEDR4` | `LEDR5`–`LEDR9` |
+| Refrigerante escolhido | `HEX5` | `HEX4` |
+| Saldo | `HEX1 HEX0` | `HEX3 HEX2` |
+
+Exemplo: com saldo 25, ligar `SW2` acende `LEDR0` (Mealy) na hora; ao apertar `KEY0`, `LEDR0` apaga e `LEDR5` (Moore) acende. Para compilar, adicione os três `.vhd` ao projeto com `Projeto3_Comparacao` como top-level e use o mesmo `pinos_DE0_CV.tcl`.
 
 ## Como compilar (Quartus)
 
